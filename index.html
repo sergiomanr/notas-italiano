@@ -529,13 +529,15 @@
       color: var(--text-dim);
     }
 
-    .hold-pill {
+    .click-pill {
       font-size: 0.62rem;
       font-weight: 500;
       color: var(--text-dim);
       background: var(--surface-elevated);
       padding: 1px 5px;
       border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
     }
 
     /* ── Empty states ── */
@@ -719,6 +721,82 @@
       font-weight: 600;
       color: #fff;
     }
+
+    /* ── Modal Modes (View vs Edit) ── */
+    .modal-view-mode, .modal-edit-mode {
+      display: none;
+      flex-direction: column;
+    }
+    .modal-view-mode.active, .modal-edit-mode.active {
+      display: flex;
+    }
+
+    /* Additional details in modal view */
+    .modal-detail-section {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    
+    .modal-detail-title {
+      font-size: 0.62rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+    }
+
+    .modal-detail-content {
+      font-size: 0.82rem;
+      color: var(--text);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    /* Modal Form Styles */
+    .modal-edit-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 16px;
+    }
+
+    .modal-edit-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .modal-edit-fields .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-edit-fields .input-label {
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .modal-edit-fields input[type="text"] {
+      background: var(--surface-elevated);
+    }
+
+    /* Danger action style */
+    .modal-btn.danger {
+      border-color: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+    }
+    .modal-btn.danger:active {
+      background: rgba(239, 68, 68, 0.1);
+    }
   </style>
 </head>
 <body>
@@ -811,7 +889,7 @@
 
   <!-- Bottom Interactive Hint -->
   <div class="bottom-hint">
-    Presiona unos segundos para traducir
+    Toca una tarjeta para ver opciones
   </div>
 
 </div>
@@ -820,31 +898,84 @@
 <div class="modal-overlay" id="modal-overlay" onclick="closeModalOnOverlay(event)">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-header">
-      <div class="modal-word" id="modal-word">Buongiorno</div>
-      <div class="modal-es" id="modal-es">Buenos días</div>
-      <div class="modal-subtitle">Traducción</div>
-    </div>
-
-    <!-- Live translation text output -->
-    <div class="translation-result" id="translation-result">
-      <div class="trans-label">Traducción Instantánea</div>
-      <div class="trans-text" id="translation-text">Buenos días</div>
-    </div>
-
-    <div class="modal-actions">
-      <button class="modal-btn primary" onclick="translateWord()">
-        <span class="icon">🔄</span> Traducir automáticamente
-      </button>
-      <a class="modal-btn" id="gt-link" href="#" target="_blank" rel="noopener">
-        <span class="icon">🌐</span> Google Translate
-      </a>
-      <a class="modal-btn" id="wikt-link" href="#" target="_blank" rel="noopener">
-        <span class="icon">📚</span> Wiktionary IT
-      </a>
-    </div>
     
-    <div class="modal-close" onclick="closeModal()">Cerrar</div>
+    <!-- View Mode Container -->
+    <div class="modal-view-mode active" id="modal-view-container">
+      <div class="modal-header">
+        <div class="modal-word" id="modal-word">Buongiorno</div>
+        <div class="modal-es" id="modal-es">Buenos días</div>
+        <div class="modal-subtitle">Traducción</div>
+      </div>
+
+      <!-- Example phrase and notes (visible inside modal details) -->
+      <div id="modal-details-phrase" class="modal-detail-section" style="display: none;">
+        <div class="modal-detail-title">Frase de ejemplo</div>
+        <div class="modal-detail-content" id="modal-detail-phrase-text"></div>
+      </div>
+      <div id="modal-details-note" class="modal-detail-section" style="display: none;">
+        <div class="modal-detail-title">Notas</div>
+        <div class="modal-detail-content" id="modal-detail-note-text"></div>
+      </div>
+
+      <!-- Live translation text output -->
+      <div class="translation-result" id="translation-result">
+        <div class="trans-label">Traducción Instantánea</div>
+        <div class="trans-text" id="translation-text">Buenos días</div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="modal-btn primary" onclick="translateWord()">
+          <span class="icon">🔄</span> Traducir automáticamente
+        </button>
+        <button class="modal-btn" onclick="switchModalToEdit()">
+          <span class="icon">✏️</span> Editar palabra
+        </button>
+        <a class="modal-btn" id="gt-link" href="#" target="_blank" rel="noopener">
+          <span class="icon">🌐</span> Google Translate
+        </a>
+        <a class="modal-btn" id="wikt-link" href="#" target="_blank" rel="noopener">
+          <span class="icon">📚</span> Wiktionary IT
+        </a>
+        <button class="modal-btn danger" onclick="deleteWordFromModal()">
+          <span class="icon">🗑️</span> Eliminar palabra
+        </button>
+      </div>
+      
+      <div class="modal-close" onclick="closeModal()">Cerrar</div>
+    </div>
+
+    <!-- Edit Mode Container -->
+    <div class="modal-edit-mode" id="modal-edit-container">
+      <div class="modal-edit-title">Editar Palabra</div>
+      <div class="modal-edit-fields">
+        <div class="input-group">
+          <div class="input-label">Italiano</div>
+          <input id="edit-word-input" type="text" placeholder="parola..." autocomplete="off" autocorrect="off" spellcheck="false" />
+        </div>
+        <div class="input-group">
+          <div class="input-label">Español</div>
+          <input id="edit-es-input" type="text" placeholder="traducción..." autocomplete="off" autocorrect="off" spellcheck="false" />
+        </div>
+        <div class="input-group">
+          <div class="input-label">Frase de ejemplo</div>
+          <input id="edit-phrase-input" type="text" placeholder="Ej: Buongiorno, come stai?" autocomplete="off" />
+        </div>
+        <div class="input-group">
+          <div class="input-label">Notas</div>
+          <input id="edit-note-input" type="text" placeholder="Contexto o notas adicionales..." autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="modal-btn primary" onclick="saveModalEdit()">
+          <span class="icon">💾</span> Guardar Cambios
+        </button>
+        <button class="modal-btn" onclick="switchModalToView()">
+          Cancelar
+        </button>
+      </div>
+    </div>
+
   </div>
 </div>
 
@@ -856,8 +987,7 @@
   let isInputOpen = false;
   
   let currentModalItem = null;
-  let holdTimer = null;
-  let holdTargetCard = null;
+  let currentModalIdx = -1;
 
   // ── Sync with localStorage ─────────────────────────────────────────────
   function save() {
@@ -979,24 +1109,14 @@
           ` : ''}
           <div class="card-footer">
             <span class="note-date">${formatDate(item.ts)}</span>
-            <span class="hold-pill">MANTÉN PULSADO</span>
+            <span class="click-pill">OPCIONES</span>
           </div>
         </div>
       `;
 
-      card.addEventListener('touchstart', (e) => startHold(card, item), { passive: true });
-      card.addEventListener('touchend', () => endHold(card));
-      card.addEventListener('touchcancel', () => endHold(card));
-      
-      card.addEventListener('mousedown', (e) => { 
-        if (e.button === 0) startHold(card, item); 
-      });
-      card.addEventListener('mouseup', () => endHold(card));
-      card.addEventListener('mouseleave', () => endHold(card));
-
       card.addEventListener('click', (e) => {
         if (e.target.closest('.card-action-btn')) return;
-        card.classList.toggle('show-delete');
+        openModal(item, originalIdx);
       });
 
       grid.appendChild(card);
@@ -1093,30 +1213,37 @@
     window.speechSynthesis.onvoiceschanged = () => {};
   }
 
-  // ── Gestures (Long Press Detection) ───────────────────────────────────
-  function startHold(card, item) {
-    endHold(holdTargetCard);
-    holdTargetCard = card;
-    card.classList.add('pressing');
-    
-    holdTimer = setTimeout(() => {
-      card.classList.remove('pressing');
-      openModal(item);
-    }, 550);
-  }
-
-  function endHold(card) {
-    clearTimeout(holdTimer);
-    holdTimer = null;
-    if (card) card.classList.remove('pressing');
-  }
-
-  // ── Bottom Sheet Translation Modal ──
-  function openModal(item) {
+  // ── Bottom Sheet Translation/Edit Modal ──
+  function openModal(item, idx) {
     currentModalItem = item;
+    currentModalIdx = idx;
+    
+    // Reset views: start with view container active
+    document.getElementById('modal-view-container').classList.add('active');
+    document.getElementById('modal-edit-container').classList.remove('active');
     
     document.getElementById('modal-word').textContent = item.word;
     document.getElementById('modal-es').textContent = item.es ? item.es : 'Sin traducción';
+    
+    // Display phrases and notes if they exist
+    const phraseSection = document.getElementById('modal-details-phrase');
+    const phraseText = document.getElementById('modal-detail-phrase-text');
+    if (item.phrase) {
+      phraseText.textContent = item.phrase;
+      phraseSection.style.display = 'block';
+    } else {
+      phraseSection.style.display = 'none';
+    }
+
+    const noteSection = document.getElementById('modal-details-note');
+    const noteText = document.getElementById('modal-detail-note-text');
+    if (item.note) {
+      noteText.textContent = item.note;
+      noteSection.style.display = 'block';
+    } else {
+      noteSection.style.display = 'none';
+    }
+
     document.getElementById('translation-result').classList.remove('show');
     document.getElementById('translation-text').textContent = '';
     
@@ -1130,10 +1257,71 @@
   function closeModal() {
     document.getElementById('modal-overlay').classList.remove('open');
     currentModalItem = null;
+    currentModalIdx = -1;
   }
 
   function closeModalOnOverlay(e) {
     if (e.target === document.getElementById('modal-overlay')) closeModal();
+  }
+
+  function switchModalToEdit() {
+    if (!currentModalItem) return;
+    
+    document.getElementById('modal-view-container').classList.remove('active');
+    document.getElementById('modal-edit-container').classList.add('active');
+    
+    // Populate form fields
+    document.getElementById('edit-word-input').value = currentModalItem.word;
+    document.getElementById('edit-es-input').value = currentModalItem.es || '';
+    document.getElementById('edit-phrase-input').value = currentModalItem.phrase || '';
+    document.getElementById('edit-note-input').value = currentModalItem.note || '';
+    
+    document.getElementById('edit-word-input').focus();
+  }
+
+  function switchModalToView() {
+    document.getElementById('modal-edit-container').classList.remove('active');
+    document.getElementById('modal-view-container').classList.add('active');
+  }
+
+  function saveModalEdit() {
+    if (currentModalIdx === -1) return;
+    
+    const wordEl = document.getElementById('edit-word-input');
+    const esEl = document.getElementById('edit-es-input');
+    const phraseEl = document.getElementById('edit-phrase-input');
+    const noteEl = document.getElementById('edit-note-input');
+    
+    const word = wordEl.value.trim();
+    const es = esEl.value.trim();
+    const phrase = phraseEl.value.trim();
+    const note = noteEl.value.trim();
+    
+    if (!word) {
+      wordEl.focus();
+      triggerInputError(wordEl);
+      return;
+    }
+    
+    // Update the item in the array
+    words[currentModalIdx].word = word;
+    words[currentModalIdx].es = es;
+    words[currentModalIdx].phrase = phrase;
+    words[currentModalIdx].note = note;
+    
+    save();
+    render();
+    closeModal();
+  }
+
+  function deleteWordFromModal() {
+    if (currentModalIdx === -1) return;
+    if (confirm('¿Quieres eliminar esta palabra?')) {
+      words.splice(currentModalIdx, 1);
+      save();
+      render();
+      closeModal();
+    }
   }
 
   // ── Online API translation ─────────────────────────────────────────────
@@ -1174,6 +1362,19 @@
   });
   document.getElementById('note-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') addWord();
+  });
+
+  document.getElementById('edit-word-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('edit-es-input').focus();
+  });
+  document.getElementById('edit-es-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('edit-phrase-input').focus();
+  });
+  document.getElementById('edit-phrase-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('edit-note-input').focus();
+  });
+  document.getElementById('edit-note-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') saveModalEdit();
   });
 
   // ── Helper Utilities ───────────────────────────────────────────────────
