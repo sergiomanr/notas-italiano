@@ -257,6 +257,37 @@
       background: var(--accent-muted);
     }
 
+    .backup-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .btn-secondary {
+      flex: 1;
+      height: 34px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .btn-secondary:active {
+      background: var(--surface);
+      color: var(--text);
+    }
+
     /* ── Tab Switcher ── */
     .tab-bar {
       display: flex;
@@ -746,6 +777,15 @@
         Guardar
       </button>
     </div>
+    <div class="backup-row">
+      <button class="btn-secondary" onclick="exportBackup()" title="Exportar todas las palabras a un archivo JSON">
+        📤 Exportar datos
+      </button>
+      <button class="btn-secondary" onclick="triggerImport()" title="Importar palabras desde un archivo JSON">
+        📥 Importar datos
+      </button>
+      <input type="file" id="import-file-input" style="display:none" accept=".json" onchange="handleImport(event)" />
+    </div>
   </div>
 
   <!-- Tab Selector -->
@@ -1151,6 +1191,78 @@
       month: 'short',
       year: 'numeric'
     });
+  }
+
+  // ── Import / Export Backup Logic ──────────────────────────────────────
+  function exportBackup() {
+    if (words.length === 0) {
+      alert('No hay palabras para exportar.');
+      return;
+    }
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(words, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", `notas_italiano_backup_${new Date().toISOString().slice(0,10)}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+  }
+
+  function triggerImport() {
+    document.getElementById('import-file-input').click();
+  }
+
+  function handleImport(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        const imported = JSON.parse(evt.target.result);
+        if (Array.isArray(imported)) {
+          if (confirm(`¿Quieres importar ${imported.length} palabras? Se fusionarán con tus palabras actuales sin duplicados.`)) {
+            let addedCount = 0;
+            let updatedCount = 0;
+
+            imported.forEach(imp => {
+              if (!imp.word) return; // validate item
+
+              const exists = words.find(w => w.word.trim().toLowerCase() === imp.word.trim().toLowerCase());
+              if (!exists) {
+                words.push({
+                  word: imp.word.trim(),
+                  es: (imp.es || '').trim(),
+                  phrase: (imp.phrase || '').trim(),
+                  note: (imp.note || '').trim(),
+                  flagged: !!imp.flagged,
+                  ts: imp.ts || Date.now()
+                });
+                addedCount++;
+              } else {
+                // Update properties if imported file contains newer or additional context
+                let changed = false;
+                if (imp.flagged && !exists.flagged) { exists.flagged = true; changed = true; }
+                if (imp.es && !exists.es) { exists.es = imp.es.trim(); changed = true; }
+                if (imp.phrase && !exists.phrase) { exists.phrase = imp.phrase.trim(); changed = true; }
+                if (imp.note && !exists.note) { exists.note = imp.note.trim(); changed = true; }
+                if (changed) updatedCount++;
+              }
+            });
+
+            save();
+            render();
+            alert(`Importación completada:\n• ${addedCount} palabras nuevas añadidas.\n• ${updatedCount} palabras existentes actualizadas.`);
+          }
+        } else {
+          alert('El archivo no tiene un formato válido (debe ser una lista en formato JSON).');
+        }
+      } catch (err) {
+        alert('Error al leer o procesar el archivo JSON.');
+      }
+      e.target.value = ''; // Reset file input
+    };
+    reader.readAsText(file);
   }
 
   // ── Initialize App ─────────────────────────────────────────────────────
